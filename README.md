@@ -1,5 +1,7 @@
 # Grounding checker
 
+[Try the live demo](https://prajna-max.github.io/policy-answer-checker/) in your browser. It runs the Python rules locally.
+
 You give it a reference document (here, a made-up refund policy) and an AI answer. It tells you, claim by claim, which parts of the answer the document supports.
 
 The default rules use only the Python standard library. Optional semantic mode runs a local MiniLM natural language inference (NLI) model. Neither mode needs an API key.

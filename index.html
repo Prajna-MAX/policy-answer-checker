@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Answer Checker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1060px;padding:32px 5%;background:#f5f6f1;color:#183833;font:16px/1.5 system-ui}
+header,form footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid #ccd6cf}
+a{color:#126650}h1{font:normal clamp(35px,5vw,58px) Georgia;margin:32px 0 8px;letter-spacing:-.035em}
+p{margin:6px 0 18px;color:#495f5b}
+form,article{background:white;border:1px solid #d8dfdb;border-radius:16px;padding:22px;margin-top:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+label{font-weight:600;display:block}
+textarea,input,select,button{font:inherit;border-radius:8px;border:1px solid #bccbc5;padding:10px;color:inherit;background:white}
+textarea,input{display:block;width:100%;font-size:15px;margin:7px 0 16px;background:#fafbf9}
+textarea{height:220px;resize:vertical}
+button{background:#126650;color:white;border:none;cursor:pointer;font-weight:600;padding:12px 24px}
+button:disabled{opacity:.55}small{color:#536963;font-weight:400}
+strong{font-size:13px;letter-spacing:.06em;color:#865413}
+.SUPPORTED{color:#08734f}.CONTRADICTED,.UNSUPPORTED{color:#ac362a}
+blockquote{margin:12px 0 0;border-left:3px solid #97b9ae;padding-left:14px;color:#42645a}
+article{overflow-wrap:anywhere}h3{margin:8px 0;font-size:18px}
+@media(max-width:650px){.pair{grid-template-columns:1fr;gap:0}textarea{height:150px}form{padding:14px}}
+</style>
+<header><b>✓ &nbsp; Policy Answer Checker</b><a href="https://github.com/Prajna-MAX/policy-answer-checker">View on GitHub ↗</a></header>
+<main>
+<h1>Does the policy back it up?</h1>
+<p>Choose an example or paste your own text. Check each claim against the policy and inspect the evidence.</p>
+<label>Example &nbsp; <select id="examples" disabled></select></label>
+<form>
+<div class="pair">
+<label>Reference policy<textarea id="policy" required></textarea></label>
+<label>AI answer<textarea id="answer" required></textarea></label>
+</div>
+<label>Required facts <small>Optional · separate with commas</small><input id="facts" placeholder="30 days, original packaging"></label>
+<footer><small>Rule-based mode · Your text stays in this browser</small><button disabled>Check answer →</button></footer>
+</form>
+<section aria-live="polite" id="output">Loading the Python checker…</section>
+<p><small>Word overlap can miss paraphrases and exceptions. Review the evidence before relying on a verdict. Optional AI mode is available in the Python CLI.</small></p>
+</main>
+<script type="module">
+const $ = selector => document.querySelector(selector)
+const output = $('#output'), examples = $('#examples'), form = $('form')
+function add(parent, tag, value, cls=''){
+  const element = document.createElement(tag)
+  element.textContent = value
+  element.className = cls
+  parent.append(element)
+  return element
+}
+async function read(path){
+  const response = await fetch(path)
+  if (!response.ok) throw Error(path)
+  return response.text()
+}
+try {
+  const [source, policy, data, py] = await Promise.all([
+    read('checker.py'), read('data/refund_policy.txt'), read('data/cases.json'),
+    import('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs').then(m=>m.loadPyodide())
+  ])
+  py.FS.writeFile('checker.py',source)
+  py.runPython('import checker, json')
+  const cases = JSON.parse(data)
+  cases.forEach((c,i)=>examples.add(new Option(c.name.replaceAll('_',' '),i)))
+  examples.disabled = $('button').disabled = false
+  form.oninput = ()=>output.replaceChildren()
+  form.onsubmit = event=>{
+    event.preventDefault()
+    output.replaceChildren()
+    const args = [$('#policy').value.trim(),$('#answer').value.trim(),
+      $('#facts').value.split(',').map(s=>s.trim()).filter(Boolean)]
+    if(!args[0] || !args[1]) return add(output,'p','Enter both a policy and an answer.')
+    try {
+      py.globals.set('payload',JSON.stringify(args))
+      const report = JSON.parse(py.runPython('json.dumps(checker.check(*json.loads(payload)).to_dict())'))
+      add(output,'h2','Overall · '+report.overall.replaceAll('_',' '))
+      if(report.missing_required.length) add(output,'p','Missing required facts — '+report.missing_required.join(', '))
+      if(!report.claims.length) add(output,'p','No checkable claims found.')
+      for(const c of report.claims){
+        const card = add(output,'article','')
+        add(card,'strong',c.verdict+' · '+Math.round(c.coverage*100)+'% word overlap',c.verdict)
+        add(card,'h3',c.claim)
+        add(card,'p',c.reason)
+        if(c.evidence) add(card,'blockquote',c.evidence)
+      }
+    } catch {add(output,'p','Could not check this input. Try shorter sentences.')}
+  }
+  examples.onchange = ()=>{
+    const c = cases[examples.value]
+    $('#policy').value = policy
+    $('#answer').value = c.answer
+    $('#facts').value = (c.required || []).join(', ')
+    form.requestSubmit()
+  }
+  examples.value = cases.findIndex(c=>c.name==='in_between')
+  examples.onchange()
+} catch {output.textContent='Could not load the checker. Check your connection and reload this page.'}
+</script>
+</html>
