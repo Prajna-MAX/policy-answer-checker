@@ -1,0 +1,72 @@
+[
+  {
+    "name": "supported",
+    "note": "Every sentence restates the policy in slightly different words.",
+    "answer": "You can return most items within 30 days of delivery for a full refund. The refund goes to your original payment method within 5 business days after we receive the item.",
+    "required": ["30 days"],
+    "expected_overall": "SUPPORTED",
+    "expected_claims": ["SUPPORTED", "SUPPORTED"]
+  },
+  {
+    "name": "not_supported",
+    "note": "On the policy's topic (refunds), confident, and invented.",
+    "answer": "Refunds are paid in cash at our warehouse. Opened electronics carry a restocking fee.",
+    "expected_overall": "UNSUPPORTED",
+    "expected_claims": ["UNSUPPORTED", "UNSUPPORTED"]
+  },
+  {
+    "name": "in_between",
+    "note": "First claim is grounded; the second is invented on top of a real topic; the third half-matches.",
+    "answer": "Damaged items can be returned with a free prepaid shipping label. We will also add a 10% discount code to your account for the trouble. Unused items in original packaging qualify for store credit.",
+    "expected_overall": "PARTIAL",
+    "expected_claims": ["SUPPORTED", "UNSUPPORTED", "PARTIAL"]
+  },
+  {
+    "name": "contradicts_number",
+    "note": "Stretch: right topic, wrong number.",
+    "answer": "You have 60 days from delivery to return an item for a full refund.",
+    "expected_overall": "CONTRADICTED",
+    "expected_claims": ["CONTRADICTED"]
+  },
+  {
+    "name": "contradicts_negation",
+    "note": "Stretch: flips a 'not' in the policy.",
+    "answer": "Gift cards are refundable.",
+    "expected_overall": "CONTRADICTED",
+    "expected_claims": ["CONTRADICTED"]
+  },
+  {
+    "name": "off_topic",
+    "note": "Stretch: answers a different question entirely.",
+    "answer": "Our customer service team is available on weekends. We love hearing feedback about our candles.",
+    "expected_overall": "OFF_TOPIC",
+    "expected_claims": ["UNSUPPORTED", "UNSUPPORTED"]
+  },
+  {
+    "name": "missing_required_fact",
+    "note": "Stretch: everything said is true, but it leaves out the 30-day window the customer asked about.",
+    "answer": "Items must be unused and in their original packaging to be returned.",
+    "required": ["30 days", "original packaging"],
+    "expected_overall": "PARTIAL",
+    "expected_claims": ["SUPPORTED"],
+    "expected_missing": ["30 days"]
+  },
+  {
+    "name": "reversed_exception",
+    "answer": "Customers pay return shipping even when the item arrived damaged.",
+    "expected_overall": "CONTRADICTED",
+    "expected_claims": ["CONTRADICTED"]
+  },
+  {
+    "name": "return_paraphrase",
+    "answer": "Send back purchases within 30 days and get your money back.",
+    "expected_overall": "SUPPORTED",
+    "expected_claims": ["SUPPORTED"]
+  },
+  {
+    "name": "mixed_clauses",
+    "answer": "Gift cards are not refundable and customers receive a 10% discount.",
+    "expected_overall": "PARTIAL",
+    "expected_claims": ["SUPPORTED", "UNSUPPORTED"]
+  }
+]
