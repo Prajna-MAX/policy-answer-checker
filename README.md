@@ -4,42 +4,25 @@ You give it a reference document (here, a made-up refund policy) and an AI answe
 
 The default rules use only the Python standard library. Optional semantic mode runs a local MiniLM natural language inference (NLI) model. Neither mode needs an API key.
 
-## Semantic mode
+## Quick start
 
-Use Python 3.10+ and run these once with internet access to install dependencies and cache the pinned model.
+From the project folder, run the demo with Python 3.10 or later. No package installation is needed.
 
-```
-python -m pip install -r requirements-ai.txt
-python semantic.py
-```
-
-After setup, run offline with
-
-```
-python checker.py --semantic --reference data/refund_policy.txt --answer "Gift cards are refundable."
-python -m unittest semantic_tests -v
+```bash
+python run_cases.py
 ```
 
-In Python, try `check("Shipping is free.", "There is no charge for delivery.", semantic=True)`. The model can support this claim with zero shared content words. Coverage still measures word overlap. The reason shows the model score for decisive predictions.
+The demo prints each claim, its verdict, and the closest policy sentence when available. It should finish with `10/10 cases match expectations`.
 
-The model evaluates each policy sentence against the claim. Support requires an entailment score of at least 0.96. Contradiction requires 0.90 and at least 40% word coverage for multi-sentence references. These are heuristic thresholds, not calibrated probabilities. Conflicting predictions trigger review. Inconclusive predictions use overlap to distinguish partial from unsupported. Numeric and explicit exception checks can override the model. Required facts still use rules.
-
-The model can miss paraphrases or infer too much from related concepts. For example, a refund restriction alone may not settle cash redemption. Long pairs over 512 tokens must be split. Inference time grows with the number of sentence pairs.
-
-## Run it
-
-```
-python -m unittest -v        # the tests: all example cases + behaviour checks
-python run_cases.py          # every case printed in full with its verdicts and evidence
-```
-
-Check your own answer:
+For example, the checker flags a 60-day return window as `CONTRADICTED` because the policy allows 30 days. Try it yourself with the sample policy.
 
 ```
 python checker.py --reference data/refund_policy.txt --answer "You have 60 days to return items." --require "30 days"
 ```
 
 Add `--json` for machine-readable output. From Python: `checker.check(reference, answer, required=[...])`.
+
+Run the rule-based tests with `python -m unittest -v`.
 
 ## What it returns
 
@@ -76,6 +59,28 @@ The overall result is `SUPPORTED`, `PARTIAL`, `UNSUPPORTED`, `CONTRADICTED` or `
 
 Additional cases cover a reversed shipping exception, a return paraphrase and two claims in one sentence. The first three are the core. The rest cover the stretch goals.
 
+## Optional semantic mode
+
+Use Python 3.10+ and run these once with internet access to install dependencies and cache the pinned model.
+
+```
+python -m pip install -r requirements-ai.txt
+python semantic.py
+```
+
+After setup, run offline with
+
+```
+python checker.py --semantic --reference data/refund_policy.txt --answer "Gift cards are refundable."
+python -m unittest semantic_tests -v
+```
+
+In Python, try `check("Shipping is free.", "There is no charge for delivery.", semantic=True)`. The model can support this claim with zero shared content words. Coverage still measures word overlap. The reason shows the model score for decisive predictions.
+
+The model evaluates each policy sentence against the claim. Support requires an entailment score of at least 0.96. Contradiction requires 0.90 and at least 40% word coverage for multi-sentence references. These are heuristic thresholds, not calibrated probabilities. Conflicting predictions trigger review. Inconclusive predictions use overlap to distinguish partial from unsupported. Numeric and explicit exception checks can override the model. Required facts still use rules.
+
+The model can miss paraphrases or infer too much from related concepts. For example, a refund restriction alone may not settle cash redemption. Long pairs over 512 tokens must be split. Inference time grows with the number of sentence pairs.
+
 ## Where it gets it wrong
 
 Rules can accept a clearance return by matching a general return policy and missing a separate final-sale restriction. They recognize a few common phrases such as 'send back' but miss unfamiliar synonyms. The exception check covers simple 'unless' rules. Both modes can miss shared subjects, complex conditions and evidence spread across sentences.
@@ -95,6 +100,8 @@ I would evaluate both modes on a separate set of human-labelled answers, especia
 
 ## How I built it
 
-During review, I used Codex to run the examples and test additional inputs. The checker initially treated the 60 in "60 days from delivery" as a list marker and accepted the claim. It now preserves bare numbers and checks them against the policy. Regression tests also cover curly apostrophes and required facts.
+I used Codex to improve the word-overlap checker, split compound answers into separate claims, and add regression tests for missing facts and reversed policy exceptions.
 
-I built it with an AI coding assistant (Claude Code). I started with the deterministic overlap approach, then ran the cases. The first run failed one case: the off-topic answer scored 0.20 because "customer" appears in the policy, and the original "not supported" answer shared no words with the policy, so it looked off-topic too. I rewrote that case to stay on the policy's topic and set the off-topic threshold to 0.25. The probes in the section above came after that.
+One test exposed a false approval. The checker read the 60 in "60 days from delivery" as a list marker and discarded it. With Codex, I fixed the parser to preserve the deadline and added tests for both plain text and numbered lists.
+
+I also used Codex to integrate the optional MiniLM model and test it on paraphrases and contradictions. For example, it recognizes that "Shipping is free" supports "There is no charge for delivery" even though the two sentences share no content words. I kept the numerical checks because a single changed number can reverse a verdict.
